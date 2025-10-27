@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de QR</title>
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background: linear-gradient(145deg, #ffffff, #e6f7ff, #d0f0ff, #ffffff);
+      color: #2c2c54;
+      min-height: 100vh;
+      /* REMOVIDO overflow: hidden → permite scroll */
+      position: relative;
+      padding-bottom: 30px; /* espacio extra al final */
+    }
+
+    /* Fondo de partículas: ahora no bloquea scroll */
+    #galaxy-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .particle {
+      position: absolute;
+      background: radial-gradient(circle, rgba(173, 216, 230, 0.85), transparent);
+      border-radius: 50%;
+      opacity: 0.45;
+    }
+
+    .firefly {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: #a0eaff;
+      border-radius: 50%;
+      box-shadow: 0 0 8px 1.5px #7fdbff;
+      opacity: 0.8;
+      animation: float 18s infinite ease-in-out;
+    }
+
+    .meteor {
+      position: absolute;
+      height: 1.2px;
+      background: linear-gradient(90deg, transparent, #7fdbff, transparent);
+      transform: rotate(30deg);
+      animation: meteorFall 6s linear infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(16px, -24px); }
+      50% { transform: translate(-16px, 18px); }
+      75% { transform: translate(10px, 26px); }
+    }
+
+    @keyframes meteorFall {
+      0% { top: -20px; left: -20px; opacity: 0; }
+      10% { opacity: 1; }
+      100% { top: 100vh; left: 100vw; opacity: 0; }
+    }
+
+    .container {
+      position: relative;
+      z-index: 10;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(8px);
+      border-radius: 20px;
+      padding: 20px 18px;
+      width: 94%;
+      max-width: 440px;
+      margin: 20px auto;
+      box-shadow: 0 0 18px rgba(127, 219, 255, 0.5);
+      border: 1.6px solid #7fdbff;
+      text-align: center;
+      color: #1a3d5c;
+    }
+
+    h1 {
+      font-family: 'Creepster', cursive;
+      font-size: 28px;
+      margin-bottom: 16px;
+      color: #0077cc;
+      text-shadow: 0 0 8px rgba(127, 219, 255, 0.6), 0 0 12px rgba(100, 200, 255, 0.4);
+      letter-spacing: 0.7px;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+      font-weight: 600;
+      color: #0088cc;
+      font-size: 13px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      border: 1.6px solid #7fdbff;
+      background: rgba(240, 249, 255, 0.8);
+      color: #005577;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 13px;
+      box-shadow: inset 0 0 4px rgba(127, 219, 255, 0.2);
+    }
+
+    input[type="color"] {
+      width: auto;
+      height: 38px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1.6px solid #7fdbff;
+    }
+
+    button {
+      background: linear-gradient(135deg, #7fdbff, #a0eaff);
+      color: #004466;
+      border: 1.6px solid #7fdbff;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 12px;
+      cursor: pointer;
+      margin: 6px 4px;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 10px rgba(127, 219, 255, 0.5);
+      font-family: 'Montserrat', sans-serif;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 16px rgba(100, 200, 255, 0.7);
+      background: linear-gradient(135deg, #a0eaff, #d0f7ff);
+    }
+
+    #codigoQR {
+      margin-top: 18px;
+      padding: 14px;
+      background: rgba(245, 252, 255, 0.93);
+      border-radius: 14px;
+      display: inline-block;
+      border: 1.6px solid #7fdbff;
+      box-shadow: 0 0 14px rgba(127, 219, 255, 0.4);
+    }
+
+    #codigoQR img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 10px;
+      filter: drop-shadow(0 0 8px rgba(127, 219, 255, 0.5));
+    }
+
+    #feedback {
+      margin-top: 16px;
+      min-height: 22px;
+      font-size: 13px;
+    }
+
+    #feedback .success {
+      color: #00aa88;
+      font-weight: 700;
+      text-shadow: 0 0 5px rgba(127, 219, 255, 0.35);
+    }
+
+    #feedback .error {
+      color: #cc3300;
+      font-weight: 700;
+    }
+
+    #feedback .info {
+      color: #0077cc;
+      font-weight: 700;
+    }
+
+    #historial {
+      margin-top: 24px;
+      text-align: left;
+    }
+
+    #historial h2 {
+      font-family: 'Creepster', cursive;
+      color: #0088cc;
+      margin-bottom: 12px;
+      font-size: 20px;
+      text-align: center;
+      text-shadow: 0 0 7px rgba(127, 219, 255, 0.45);
+    }
+
+    #historial-list {
+      list-style: none;
+      max-height: 130px;
+      overflow-y: auto;
+      padding-right: 6px;
+      font-size: 12px;
+    }
+
+    #historial-list li {
+      background: rgba(240, 249, 255, 0.85);
+      padding: 8px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      color: #006699;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #a0eaff;
+    }
+
+    #historial-list button {
+      background: linear-gradient(135deg, #7fdbff, #a0eaff);
+      color: #004466;
+      padding: 4px 10px;
+      font-size: 11px;
+      margin: 0;
+      border-radius: 8px;
+      border: 1px solid #7fdbff;
+      font-weight: 600;
+    }
+
+    .creditos {
+      margin-top: 20px;
+      font-family: 'Creepster', cursive;
+      font-size: 15px;
+      color: #0088cc;
+      text-shadow: 0 0 7px rgba(127, 219, 255, 0.6);
+      letter-spacing: 0.7px;
+    }
+
+    /* Modal */
+    #modalDescarga {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.94);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+
+    #modalDescarga.activo {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-contenido {
+      background: rgba(255, 255, 255, 0.97);
+      padding: 28px 20px;
+      border-radius: 24px;
+      text-align: center;
+      max-width: 90%;
+      width: 360px;
+      border: 1.6px solid #7fdbff;
+      box-shadow: 0 0 26px rgba(127, 219, 255, 0.55);
+      animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      color: #006699;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      80% { transform: scale(1.04); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-contenido h2 {
+      font-family: 'Creepster', cursive;
+      color: #0088cc;
+      font-size: 24px;
+      margin-bottom: 14px;
+      text-shadow: 0 0 9px rgba(127, 219, 255, 0.6);
+    }
+
+    .modal-contenido p {
+      color: #0077cc;
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+      font-family: 'Montserrat', sans-serif;
+    }
+
+    .modal-contenido button {
+      background: linear-gradient(135deg, #a0eaff, #d0f7ff);
+      color: #005577;
+      padding: 10px 22px;
+      font-size: 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-top: 8px;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 700;
+      border: 1.6px solid #7fdbff;
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 16px 14px;
+        margin: 14px auto;
+      }
+
+      h1 {
+        font-size: 25px;
+      }
+
+      button {
+        width: 100%;
+        margin: 6px 0;
+        padding: 9px;
+        font-size: 13.5px;
+      }
+
+      .modal-contenido {
+        padding: 22px 16px;
+        width: 92%;
+      }
+
+      .modal-contenido h2 {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="galaxy-bg"></div>
+
+  <div class="container">
+    <h1>Generador de QR</h1>
+    <label for="texto">Tu Link / URL:</label>
+    <input type="text" id="texto" placeholder="Ingrese la URL" />
+
+    <label for="color">Color del código QR:</label>
+    <input type="color" id="color" value="#00aaff" />
+
+    <label for="size">Tamaño del código QR:</label>
+    <input type="number" id="size" value="666" min="64" max="999" />
+
+    <button onclick="generarQR()">🎨 Generar QR</button>
+    <button onclick="descargarQR()">💾 Descargar QR</button>
+
+    <div id="codigoQR" aria-live="assertive"></div>
+    <div id="feedback"></div>
+
+    <div id="historial">
+      <h2>📜 Historial_𖤍BerMat_Code𖤍🔥</h2>
+      <ul id="historial-list"></ul>
+    </div>
+
+    <select id="language" onchange="cambiarIdioma()" style="margin-top: 16px;">
+      <option value="es">Español</option>
+      <option value="en">English</option>
+    </select>
+
+    <div class="creditos">By: 𖤍BerMat_Code𖤍</div>
+  </div>
+
+  <div id="modalDescarga">
+    <div class="modal-contenido">
+      <h2>¡Código Descargado!</h2>
+      <p>Su código QR ha sido descargado.<br>Puede verificarlo en su galería.</p>
+      <button onclick="cerrarModal()">Cerrar</button>
+    </div>
+  </div>
+
+  <script>
+    const bg = document.getElementById('galaxy-bg');
+
+    // Partículas más ligeras
+    for (let i = 0; i < 60; i++) {
+      const p = document.createElement('div');
+      p.classList.add('particle');
+      const size = Math.random() * 1.5 + 0.3;
+      p.style.width = `${size}px`;
+      p.style.height = `${size}px`;
+      p.style.left = `${Math.random() * 100}%`;
+      p.style.top = `${Math.random() * 100}%`;
+      p.style.opacity = Math.random() * 0.4 + 0.2;
+      bg.appendChild(p);
+    }
+
+    // Luciérnagas
+    for (let i = 0; i < 10; i++) {
+      const f = document.createElement('div');
+      f.classList.add('firefly');
+      f.style.left = `${Math.random() * 100}%`;
+      f.style.top = `${Math.random() * 100}%`;
+      f.style.animationDuration = `${14 + Math.random() * 8}s`;
+      bg.appendChild(f);
+    }
+
+    // Meteoritos
+    function crearMeteorito() {
+      const m = document.createElement('div');
+      m.classList.add('meteor');
+      m.style.left = `${-20 + Math.random() * 30}%`;
+      m.style.top = `${-20}px`;
+      m.style.width = `${Math.random() * 60 + 16}px`;
+      m.style.opacity = Math.random() * 0.5 + 0.3;
+      m.style.animationDuration = `${4 + Math.random() * 2}s`;
+      bg.appendChild(m);
+      setTimeout(() => m.remove(), 6000);
+    }
+
+    setInterval(crearMeteorito, 2800);
+
+    // --- Funcionalidad ---
+    let historialCodsQR = JSON.parse(localStorage.getItem('historialQR')) || [];
+    let preferencias = JSON.parse(localStorage.getItem('qrPrefs')) || { idioma: 'es' };
+
+    document.getElementById('language').value = preferencias.idioma;
+    cambiarIdioma();
+    mostrarHistorial();
+
+    function guardarPreferencias() {
+      localStorage.setItem('qrPrefs', JSON.stringify({ idioma: document.getElementById('language').value }));
+    }
+
+    const opcionesCodigoQR = { nivelCorreccion: 'M' };
+
+    function mostrarHistorial() {
+      const list = document.getElementById('historial-list');
+      list.innerHTML = '';
+      historialCodsQR.forEach((item, index) => {
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span><strong>${item.texto.substring(0, 16)}${item.texto.length > 16 ? '...' : ''}</strong></span>
+          <button onclick="eliminarDelHistorial(${index})">🗑️</button>
+        `;
+        list.appendChild(li);
+      });
+    }
+
+    async function generarQR() {
+      const texto = document.getElementById('texto').value;
+      const color = document.getElementById('color').value;
+      const size = document.getElementById('size').value;
+      const contenedor = document.getElementById('codigoQR');
+      const feedback = document.getElementById('feedback');
+
+      contenedor.innerHTML = '';
+      feedback.innerHTML = '';
+
+      if (!texto.trim()) {
+        feedback.innerHTML = '<p class="error">👻 ¡Ingrese un texto o URL!</p>';
+        return;
+      }
+
+      feedback.innerHTML = '<p class="info">🔮 Generando código QR...</p>';
+
+      try {
+        const url = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(texto)}&size=${size}x${size}&color=${color.substring(1)}&ecc=${opcionesCodigoQR.nivelCorreccion}`;
+        const response = await fetch(url);
+
+        if (response.ok) {
+          const blob = await response.blob();
+          const img = document.createElement('img');
+          img.src = URL.createObjectURL(blob);
+          contenedor.appendChild(img);
+          feedback.innerHTML = '<p class="success">✅ ¡Código QR generado con éxito!</p>';
+          actualizarHistorial(texto, color, size);
+          leerTextoVoz('Código QR generado con éxito.');
+        } else {
+          throw new Error('API falló');
+        }
+      } catch (error) {
+        console.error(error);
+        feedback.innerHTML = '<p class="error">💀 Error al generar el QR. Inténtelo de nuevo.</p>';
+      }
+    }
+
+    function descargarQR() {
+      const img = document.querySelector('#codigoQR img');
+      if (!img) {
+        document.getElementById('feedback').innerHTML = '<p class="error">👻 ¡Genere un QR primero!</p>';
+        return;
+      }
+
+      const enlace = document.createElement('a');
+      enlace.href = img.src;
+      enlace.download = 'codigoQR_celeste.png';
+      document.body.appendChild(enlace);
+      enlace.click();
+      document.body.removeChild(enlace);
+
+      document.getElementById('modalDescarga').classList.add('activo');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalDescarga').classList.remove('activo');
+    }
+
+    function actualizarHistorial(texto, color, size) {
+      historialCodsQR.push({ texto, color, size });
+      localStorage.setItem('historialQR', JSON.stringify(historialCodsQR));
+      mostrarHistorial();
+    }
+
+    function eliminarDelHistorial(index) {
+      historialCodsQR.splice(index, 1);
+      localStorage.setItem('historialQR', JSON.stringify(historialCodsQR));
+      mostrarHistorial();
+    }
+
+    function leerTextoVoz(mensaje) {
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(mensaje);
+        utterance.lang = document.getElementById('language').value === 'es' ? 'es-ES' : 'en-US';
+        speechSynthesis.speak(utterance);
+      }
+    }
+
+    function cambiarIdioma() {
+      const lang = document.getElementById('language').value;
+      const inputTexto = document.getElementById('texto');
+      const historialTitulo = document.querySelector('#historial h2');
+
+      if (lang === 'es') {
+        inputTexto.placeholder = 'Ingrese la URL';
+        historialTitulo.innerText = '📜 Historial 𖤍BerMat_Code𖤍';
+      } else {
+        inputTexto.placeholder = 'Enter text or URL';
+        historialTitulo.innerText = '📜 History 𖤍BerMat_Code𖤍';
+      }
+
+      guardarPreferencias();
+    }
+  </script>
+</body>
+</html>
